@@ -1176,9 +1176,80 @@ def send_push_notification(message: str, screenshot: np.ndarray | None = None):
 
 def click_battle_menu(screenshot: np.ndarray, window_location) -> bool:
     """In the tavern, click the Battle button (its old or its new look)"""
-    return find_and_click(vio.battle_menu, screenshot, window_location, threshold=0.6) or find_and_click(
+    if find_and_click(vio.battle_menu, screenshot, window_location, threshold=0.6) or find_and_click(
         vio.battle_menu_button, screenshot, window_location, threshold=0.75
-    )
+    ):
+        return True
+
+    # Not found: another language or tavern decoration, or a window of the wrong size. Look for the swords alone.
+    global _last_battle_icon_search, _battle_icon_noted
+    if screenshot is None or time.time() - _last_battle_icon_search < 1.5:
+        return False
+    _last_battle_icon_search = time.time()
+    point, scale = find_battle_icon(screenshot)
+    if point is None:
+        return False
+    if not _battle_icon_noted:
+        _battle_icon_noted = True
+        print(f"[CHECK] Found Battle by its swords only (size {scale:.0%} of normal).")
+        print_setup_check()
+    click_im(point, window_location)
+    time.sleep(POST_CLICK_WAIT)
+    return True
+
+
+_last_battle_icon_search = 0.0
+_battle_icon_noted = False
+
+
+def find_battle_icon(screenshot: np.ndarray, threshold=0.75):
+    """The swords of the tavern's Battle button at any window size: ((x, y), scale), or (None, 0)."""
+    icon = vio.battle_icon.needle_img
+    if icon is None:
+        return None, 0
+    height, width = screenshot.shape[:2]
+    top, left = int(height * 0.5), int(width * 0.6)  # it sits at the lower right
+    area = screenshot[top : int(height * 0.95), left:, :3]
+    best, point, best_scale = threshold, None, 0
+    for scale in np.arange(0.65, 1.5, 0.04):
+        needle = cv2.resize(
+            icon, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+        )
+        if needle.shape[0] > area.shape[0] or needle.shape[1] > area.shape[1]:
+            continue
+        score, (x, y) = score_template(area, needle)
+        if score > best:
+            best, best_scale = score, scale
+            point = (left + x + needle.shape[1] // 2, top + y + needle.shape[0] // 2)
+    return point, best_scale
+
+
+def print_setup_check() -> None:
+    """Say in the log what usually makes the bot blind or its clicks useless: window size and administrator rights."""
+    want_w, want_h = 538, 921  # game window size the bot's pictures are made for
+    try:
+        hwnd = win32gui.FindWindow(None, "7DS")
+        if not hwnd:
+            print("[CHECK] The 7DS window isn't open. The bot needs the official PC client.")
+            return
+        left, top, right, bottom = win32gui.GetClientRect(hwnd)
+        width, height = right - left, bottom - top
+        screen_w = win32api.GetSystemMetrics(win32con.SM_CXSCREEN)
+        screen_h = win32api.GetSystemMetrics(win32con.SM_CYSCREEN)
+        admin = bool(windll.shell32.IsUserAnAdmin())
+        print(
+            f"[CHECK] Game window {width}x{height} (needs {want_w}x{want_h}), screen {screen_w}x{screen_h}, "
+            f"administrator: {'yes' if admin else 'NO'}"
+        )
+        if abs(width - want_w) > 15 or abs(height - want_h) > 25:
+            print("[CHECK] WARNING: wrong window size, so the bot can't recognise most buttons. Press 'Resize game'.")
+            if screen_h < want_h + 60:
+                print(f"[CHECK] WARNING: this screen is only {screen_h} pixels high; the game window needs about 960.")
+        if not admin:
+            print("[CHECK] WARNING: not running as administrator, so Windows can ignore the bot's clicks in the game. "
+                  "Close the bot, open it again and say yes to the administrator question.")
+    except Exception as exc:
+        print(f"[CHECK] setup check failed: {exc!r}")
 
 
 def click_in_weekly_tab(entry: Vision, screenshot: np.ndarray, window_location, threshold=0.7) -> bool:

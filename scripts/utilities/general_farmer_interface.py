@@ -21,6 +21,7 @@ from utilities.utilities import (
     find,
     find_and_click,
     press_key,
+    print_setup_check,
     seconds_since_reconnect,
     send_push_notification,
     type_word,
@@ -186,6 +187,7 @@ class IFarmer(metaclass=IFarmerMeta):
         # the invite accept timing depends on the exact old loop, so LOOKING_FOR_DEMON keeps it unchanged.
         menu_sleep = min(sleep_seconds, 0.15)
         slow_checks_every = 2.0
+        print_setup_check()
         last_slow_checks = 0.0
         while True:
             keep_old_timing = getattr(self.current_state, "name", "") == "LOOKING_FOR_DEMON"
@@ -252,6 +254,7 @@ class IFarmer(metaclass=IFarmerMeta):
             States.CHECK_IN,
             States.DAILIES_STATE,
             States.FORTUNE_CARD,
+            *getattr(self, "failsafe_quiet_states", ()),  # demon search / room / fight handle this themselves
         ):
             return
         screenshot, _ = capture_window()
@@ -484,6 +487,8 @@ class IFarmer(metaclass=IFarmerMeta):
         # The bot lost the connection a moment ago: whatever login page shows up now comes from that,
         # so log back in right away (the waiting time in Settings is for when someone else logged in)
         after_reconnect = seconds_since_reconnect() < 300
+        if not IFarmer.password and not after_reconnect and getattr(self.current_state, "name", "") == "LOOKING_FOR_DEMON":
+            return  # as before: no extra work while waiting for an invite
 
         screenshot, window_location = capture_window()
 

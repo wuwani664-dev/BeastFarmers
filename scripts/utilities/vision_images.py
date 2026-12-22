@@ -76,6 +76,7 @@ check_in_complete = Vision("check_in_complete.png")
 battle_menu = Vision("battle_menu.jpg")
 # The Battle button in the tavern (newer look), the Weekly tab of the Battle menu, and its Demonic Beast Battle entry
 battle_menu_button = Vision("battle_menu_button.png")
+battle_icon = Vision("battle_icon.png")  # only the swords: no text, no "!" badge, no tavern background
 weekly_tab = Vision("weekly_tab.png")
 daily = Vision("daily.png")  # Battle menu "Daily" tab button (from the original repo)
 weekly = Vision("weekly.png")  # Battle menu "Weekly" tab button (from the original repo)

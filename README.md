@@ -35,3 +35,12 @@ The requirements box shows the team for the options you picked. Dailies and Dail
   `scripts\config`, so don't share that folder after filling them in.
 - There is no Update button: new versions are on the
   [Releases page](https://github.com/wuwani664-dev/BeastFarmers/releases/latest).
+
+## The bot does nothing or doesn't press Battle
+
+Look for the `[CHECK]` lines at the start of the log:
+
+- **Game window** must be 538x921. Press `Resize game`. A screen lower than about 960 pixels is too small.
+- **administrator** must be yes. If not, close the bot, open it again and say yes when Windows asks.
+
+When the bot gets lost it also saves a picture as `scripts\logs\unknown_screen_1.png`.
