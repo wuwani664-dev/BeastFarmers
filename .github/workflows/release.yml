@@ -1,7 +1,7 @@
 name: Release zip
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
@@ -14,4 +14,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git archive --format=zip --prefix=BeastFarmers/ -o BeastFarmers.zip HEAD
-          gh release create "$GITHUB_REF_NAME" BeastFarmers.zip --title "BeastFarmers $GITHUB_REF_NAME" --generate-notes
+          gh release upload "${{ github.event.release.tag_name }}" BeastFarmers.zip --clobber
