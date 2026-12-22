@@ -3,6 +3,7 @@ import threading
 import time
 from enum import Enum
 
+import cv2
 import numpy as np
 import pyautogui as pyautogui
 import utilities.vision_images as vio
@@ -235,7 +236,15 @@ class DemonicBeastFarmer(IFarmer):
                 if floor not in floors:
                     continue
                 try:
-                    scores[floor], _ = score_template(floor_img_region, image.needle_img)
+                    # Also a bit smaller: some PCs draw the texts at about 92%
+                    needle = image.needle_img
+                    scores[floor] = max(
+                        score_template(
+                            floor_img_region,
+                            needle if scale == 1 else cv2.resize(needle, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA),
+                        )[0]
+                        for scale in (1, 0.95, 0.92, 0.89)
+                    )
                 except Exception:
                     scores[floor] = 0.0
             best_floor = max(scores, key=scores.get)

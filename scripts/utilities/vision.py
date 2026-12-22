@@ -29,9 +29,14 @@ class Vision:
         needle_basename,
         image_name: str | None = None,
         matching_strategy: IMatchingStrategy = TemplateMatchingStrategy,
+        text_scales: tuple[float, ...] = (),
     ):
-        """Receives the needle image to search on a haystack, and the matching algorithm to use"""
+        """Receives the needle image to search on a haystack, and the matching algorithm to use.
+        `text_scales`: other sizes to try when the normal one isn't found. On some PCs the game draws its texts
+        a bit smaller (about 92%) in the same window, while the icons keep their size."""
 
+        self.text_scales = text_scales
+        self._scaled_needles: list[np.ndarray] | None = None
         self._needle_basename = needle_basename
         self._needle_path = _image_path(needle_basename)
         self.matching_strategy = matching_strategy
@@ -73,7 +78,22 @@ class Vision:
         if self.needle_img is None:
             return None
 
-        return self.matching_strategy.find(haystack_img, self.needle_img, threshold=threshold, cv_method=method)
+        found = self.matching_strategy.find(haystack_img, self.needle_img, threshold=threshold, cv_method=method)
+        if not self.text_scales or found is None or found.size:
+            return found
+
+        if self._scaled_needles is None:
+            self._scaled_needles = [
+                cv2.resize(self.needle_img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+                for scale in self.text_scales
+            ]
+        for needle in self._scaled_needles:
+            if needle.shape[0] > haystack_img.shape[0] or needle.shape[1] > haystack_img.shape[1]:
+                continue
+            scaled = self.matching_strategy.find(haystack_img, needle, threshold=threshold, cv_method=method)
+            if scaled.size:
+                return scaled
+        return found
 
     def find_all_rectangles(
         self, haystack_img, threshold=0.5, method=cv2.TM_CCOEFF_NORMED

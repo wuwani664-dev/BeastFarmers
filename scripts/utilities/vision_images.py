@@ -83,7 +83,7 @@ weekly = Vision("weekly.png")  # Battle menu "Weekly" tab button (from the origi
 death_match = Vision("demons\\death_match.png")
 demonic_beast_battle_entry = Vision("demonic_beasts\\demonic_beast_battle_entry.png")
 cancel = Vision("cancel.png")
-skill_locked = Vision("skill_locked.png")
+skill_locked = Vision("skill_locked.png", text_scales=(0.92, 0.95, 0.89))
 victory = MultiVision(
     "victory.png",
     "demonic_beasts\\db_victory.png",
@@ -147,7 +147,7 @@ phase_2 = Vision("demonic_beasts\\phase_2.png")
 phase_3 = Vision("demonic_beasts\\phase_3.png")
 phase_3_dogs = Vision("dogs\\phase_3_dogs.png")
 phase_4 = Vision("demonic_beasts\\phase_4.png")
-db_victory = Vision("demonic_beasts\\db_victory.png")
+db_victory = Vision("demonic_beasts\\db_victory.png", text_scales=(0.92, 0.95, 0.89))
 demonic_beast_battle = Vision("demonic_beasts\\demonic_beast_battle.png")
 set_db_party = Vision("demonic_beasts\\set_party.png")
 extra_clear = Vision("demonic_beasts\\extra.png")
@@ -186,8 +186,8 @@ floor_3_cleared_db = MultiVision(
     image_name="floor_3_cleared_db",
 )
 available_floor = Vision("demonic_beasts\\available_floor.png")
-creature_destroyed = Vision("demonic_beasts\\creature_destroyed.png")
-defeat = Vision("demonic_beasts\\defeat.png")
+creature_destroyed = Vision("demonic_beasts\\creature_destroyed.png", text_scales=(0.92, 0.95, 0.89))
+defeat = Vision("demonic_beasts\\defeat.png", text_scales=(0.92, 0.95, 0.89))
 weekly_mission = Vision("demonic_beasts\\lazy_weekly_mission.png")
 skollandhati = Vision("demonic_beasts\\skollandhati.png")
 guaranteed_reward = Vision("demonic_beasts\\guaranteed_reward.png")
@@ -199,7 +199,7 @@ evasion = Vision("demonic_beasts\\evasion.png")
 stance_active = Vision("demonic_beasts\\stance_active.png")
 immortality_buff = Vision("demonic_beasts\\immortality.png")
 thor_thunderstorm = Vision("demonic_beasts\\thor_thunderstorm.png")
-first_reward = Vision("demonic_beasts\\first_reward.png")
+first_reward = Vision("demonic_beasts\\first_reward.png", text_scales=(0.92, 0.95, 0.89))
 
 # For Deer
 eikthyrnir = Vision("deer\\Eikthyrnir.png")

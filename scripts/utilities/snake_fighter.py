@@ -23,6 +23,7 @@ class SnakeFighter(IFighter):
 
     # Wait for each clicked card to land in its slot before reading the hand again (see IFighter)
     WAIT_FOR_CARD_TO_LAND = True
+    LOCK_SLOTS_WHEN_SEALED = True
     # Keep track of what floor has been defeated
     floor_defeated = None
 

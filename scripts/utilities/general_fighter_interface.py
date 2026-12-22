@@ -10,6 +10,7 @@ from typing import Callable
 import numpy as np
 import utilities.vision_images as vio
 from utilities.card_data import Card
+from utilities.coordinates import Coordinates
 from utilities.fighting_strategies import IBattleStrategy
 from utilities.logging_utils import LoggerWrapper
 from utilities.utilities import (
@@ -201,6 +202,9 @@ class IFighter(abc.ABC):
     # before reading the hand again. Reading mid-animation made the bot pick the same slot twice (the 2nd
     # click was often lost while the log still counted it) and mistake a flying card for an empty slot.
     WAIT_FOR_CARD_TO_LAND = False
+    # Every card sealed ("Move a skill or lock the slot."): lock the slots. The other beasts restart the fight instead.
+    LOCK_SLOTS_WHEN_SEALED = False
+    _sealed_tries = 0
     CARD_LAND_TIMEOUT = 2.0  # seconds to wait for the empty slot count to drop after a click
     CARD_SETTLE_DELAY = 0.3  # minimum wait after a card lands, then we wait for the hand to stop moving
 
@@ -281,10 +285,28 @@ class IFighter(abc.ABC):
         except Exception as e:  # never let the settle check break a fight
             print(f"Hand settle check failed ({e}), carrying on.")
 
+    def _lock_sealed_slots(self, window_location) -> None:
+        """Tap the four slots once each: the game locks them and the turn goes on without cards."""
+        print("Every card is sealed, locking the card slots...")
+        self._start_phase_turn_if_needed()  # still counts as a turn for the strategy
+        x0, y0, x1, y1 = Coordinates.get_coordinates("card_slots_region")
+        width = (x1 - x0) / 4
+        for slot in range(4):
+            click_im((int(x0 + width * (slot + 0.5)), int((y0 + y1) / 2)), window_location)
+            time.sleep(0.6)
+        time.sleep(1)
+
     def _play_one_card(self, **kwargs):
         """Read the current hand of cards, and play them based on the available card slots."""
 
         screenshot, window_location = capture_window()
+        if self.LOCK_SLOTS_WHEN_SEALED:
+            if not find(vio.skill_locked, screenshot, threshold=0.6):
+                self._sealed_tries = 0
+            else:
+                self._sealed_tries += 1
+                if self._sealed_tries % 2:  # still sealed after locking: try a card in between
+                    return self._lock_sealed_slots(window_location)
         empty_card_slots = self.count_empty_card_slots(screenshot)
 
         self._before_pick_cards(
