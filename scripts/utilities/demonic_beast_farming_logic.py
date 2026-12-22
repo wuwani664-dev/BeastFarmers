@@ -20,6 +20,8 @@ from utilities.utilities import (
     click_battle_menu,
     click_in_weekly_tab,
     capture_window,
+    get_window_size,
+    click_im,
     crop_region,
     drag_im,
     find,
@@ -128,7 +130,11 @@ class DemonicBeastFarmer(IFarmer):
         """This should be the original state. Let's go to the Demonic Beast menu"""
         screenshot, window_location = capture_window()
 
-        if DemonicBeastFarmer.current_floor == 1 and find(vio.floor_3_cleared_db, screenshot):
+        if (
+            DemonicBeastFarmer.current_floor == 1
+            and find(vio.floor_3_cleared_db, screenshot)
+            and not self._open_floors(screenshot)[0]
+        ):
             print("Detected floor cleared image, moving to RESETTING_DB...")
             self.current_state = States.RESETTING_DB
             return
@@ -249,13 +255,24 @@ class DemonicBeastFarmer(IFarmer):
                     scores[floor] = 0.0
             best_floor = max(scores, key=scores.get)
             print(f"Floor scores: {', '.join(f'{f}={s:.2f}' for f, s in scores.items())}")
-            if scores[best_floor] >= 0.75:
+            # Floor 4's number looks a bit like a 1 (0.73): be stricter for the beasts that have a floor 4
+            if scores[best_floor] >= (0.85 if self._beast_has_floor_4() else 0.75):
                 db_floor = best_floor
                 print(f"Floor number read loosely as floor {db_floor}.")
 
         # Still unreadable: trust the floor we counted ourselves instead of resetting the beast
         # (always for Surtr, whose start screen says "Hall of Genesis Floor N"; for the others once the counter is known)
         counted = DemonicBeastFarmer.current_floor
+        if db_floor in floors:
+            self._unread_tries = 0
+            DemonicBeastFarmer._floor_number_works = True
+        elif self._beast_has_floor_4():
+            # An unreadable number is most likely floor 4: go back and look again before trusting our own count,
+            # and never trust it on a PC where the numbers can be read
+            self._unread_tries += 1
+            if self._unread_tries <= 4 or DemonicBeastFarmer._floor_number_works:
+                return -1
+            self._unread_tries = 0
         if db_floor == -1 and getattr(self, "floor_from_counter", False):
             db_floor = counted if counted in floors else 1
             print("Couldn't read the floor number, using the floor we counted.")
@@ -292,15 +309,57 @@ class DemonicBeastFarmer(IFarmer):
 
         return db_floor
 
+    # Finding the way around floor 4, which stays open after a reset
+    _floor_scrolls = 0
+    _unread_tries = 0
+    _floor_number_works = False  # a floor number was read clearly in this session
+
+    def _beast_has_floor_4(self) -> bool:
+        return any(self.db_image is image for image in (vio.hraesvelgr, vio.eikthyrnir, vio.skollandhati))
+
     @staticmethod
-    def _floor_4_is_next(screenshot) -> bool:
-        """True if the arrow of the available floor is on the same row as the floor 4 ('Transcendent') entry."""
-        arrow = vio.available_floor.find(screenshot, threshold=0.8)
+    def _open_floors(screenshot) -> tuple[list, bool]:
+        """The arrows of the open floors 1-3 (lowest on the screen first), and whether floor 4's arrow is there too."""
+        arrows, _ = vio.available_floor.find_all_rectangles(screenshot, threshold=0.8)
         floor_4 = vio.floor_3_cleared_db.find(screenshot, threshold=0.7)
-        if arrow is None or floor_4 is None or not arrow.size or not floor_4.size:
+        normal, floor_4_open = [], False
+        for x, y, w, h in arrows:
+            if floor_4 is not None and floor_4.size and floor_4[1] - 10 <= y + h / 2 <= floor_4[1] + floor_4[3] + 25:
+                floor_4_open = True
+            else:
+                normal.append((int(x), int(y), int(w), int(h)))
+        return sorted(normal, key=lambda rect: -rect[1]), floor_4_open
+
+    @staticmethod
+    def _scroll_floors(window_location, down=True):
+        """Floors 1-3 are below floor 4"""
+        start, end = ((530, 530), (530, 430)) if down else ((530, 430), (530, 530))
+        drag_im(start, end, window_location, sleep_after_click=0.1, drag_duration=0.4)
+        time.sleep(0.6)
+
+    def _pick_floor(self, screenshot, window_location) -> bool:
+        """On the floor list: open the floor to fight, never floor 4. True if this step is used up."""
+        normal, floor_4_open = self._open_floors(screenshot)
+        if normal:
+            self._floor_scrolls = 0
+            print("Opening the available floor...")
+            click_im((get_window_size()[0] // 2, normal[0][1]), window_location)
             return False
-        arrow_y = arrow[1] + arrow[3] / 2
-        return bool(floor_4[1] - 10 <= arrow_y <= floor_4[1] + floor_4[3] + 25)
+        if not floor_4_open and not self._floor_scrolls:
+            return False
+
+        # Only floor 4's arrow in sight (or nothing, once we started scrolling): look below it, then above it
+        self._floor_scrolls += 1
+        if self._floor_scrolls <= 8:
+            print(f"No open floor 1-3 in sight, scrolling ({self._floor_scrolls})...")
+            self._scroll_floors(window_location, down=self._floor_scrolls <= 4)
+            return True
+        print("Floors 1-3 are cleared (only floor 4 is open), moving to RESETTING_DB...")
+        self._floor_scrolls = 0
+        with IFarmer._lock:
+            DemonicBeastFarmer.current_floor = 1
+        self.current_state = States.RESETTING_DB
+        return True
 
     def proceed_to_floor_state(self):
         """Start the floor fight!"""
@@ -310,23 +369,9 @@ class DemonicBeastFarmer(IFarmer):
         # In case we didn't properly click it
         find_and_click(vio.ok_main_button, screenshot, window_location)
 
-        # The arrow points at floor 4: floors 1-3 are done, whatever our own count says
-        if self._floor_4_is_next(screenshot):
-            print("Floors 1-3 are cleared (floor 4 is next), moving to RESETTING_DB...")
-            with IFarmer._lock:
-                DemonicBeastFarmer.current_floor = 1
-            self.current_state = States.RESETTING_DB
+        # Open the available floor (1-3)
+        if not find(vio.startbutton, screenshot) and self._pick_floor(screenshot, window_location):
             return
-
-        # Get the floor coordinates of the available floor, and click on the corresponding floor
-        if floor_coordinates := find_floor_coordinates(screenshot):
-            find_and_click(
-                vio.available_floor,
-                screenshot,
-                window_location,
-                point_coordinates=floor_coordinates,
-                threshold=0.8,
-            )
 
         # We may need to restore stamina
         if IFarmer.stamina_pots < self.max_stamina_pots and find_and_click(
@@ -344,7 +389,15 @@ class DemonicBeastFarmer(IFarmer):
 
             # We need to reset the DB fighter if we entered the wrong floor.
             # Keep the old floor number meanwhile, so a fight never starts as "floor -1".
+            if floor == -1 and self._beast_has_floor_4() and self._unread_tries <= 4:
+                print("This isn't floor 1-3 (probably floor 4), going back to the floor list...")
+                if find_and_click(vio.back, screenshot, window_location):
+                    time.sleep(1.5)
+                    self._floor_scrolls = max(1, self._floor_scrolls)  # keep looking if nothing is in sight
+                    self._scroll_floors(window_location, down=self._unread_tries <= 3)
+                return
             if floor == -1:
+                self._unread_tries = 0
                 print("We entered the wrong floor! Resetting DB...")
                 if find_and_click(vio.back, screenshot, window_location):
                     self.current_state = States.RESETTING_DB
@@ -456,8 +509,10 @@ class DemonicBeastFarmer(IFarmer):
 
         # Click on the confirmation window...
         if find_and_click(vio.ok_main_button, screenshot, window_location) or find(vio.set_db_party, screenshot):
-            # Scroll down slightly so the floor image becomes detectable again
-            drag_im((530, 530), (530, 430), window_location, sleep_after_click=0.1, drag_duration=0.4)
+            # Scroll down slightly to floor 1. The list needs a moment first: an early drag gets lost, and then only
+            # floor 4 (which stays open) is in sight
+            time.sleep(1.5)
+            self._scroll_floors(window_location)
             # A freshly reset beast is always on floor 1
             with IFarmer._lock:
                 DemonicBeastFarmer.current_floor = 1
