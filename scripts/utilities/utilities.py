@@ -292,6 +292,25 @@ def score_template(haystack_bgr: np.ndarray, needle_bgr: np.ndarray) -> tuple[fl
     return float(max_val), max_loc
 
 
+def find_reward_screen(screenshot: np.ndarray | None, threshold=0.6):
+    """Middle (x, y) of the 'First Reward' title, or None. The game shows it in different sizes."""
+    title = vio.first_reward.needle_img
+    if screenshot is None or title is None:
+        return None
+    height = screenshot.shape[0]
+    top = int(height * 0.2)
+    area = screenshot[top : int(height * 0.5), :, :3]
+    best, point = threshold, None
+    for scale in np.arange(0.8, 1.13, 0.04):
+        needle = cv2.resize(title, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        if needle.shape[0] > area.shape[0] or needle.shape[1] > area.shape[1]:
+            continue
+        score, (x, y) = score_template(area, needle)
+        if score > best:
+            best, point = score, (x + needle.shape[1] // 2, top + y + needle.shape[0] // 2)
+    return point
+
+
 def crop_roi_from_rect(screenshot_bgr: np.ndarray, rect: np.ndarray) -> np.ndarray | None:
     if rect is None or len(rect) < 4:
         return None

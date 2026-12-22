@@ -20,6 +20,7 @@ from utilities.utilities import (
     drag_im,
     find,
     find_and_click,
+    find_reward_screen,
     get_click_point_from_rectangle,
     get_hand_cards,
     is_ground_region,
@@ -45,6 +46,10 @@ class IFighter(abc.ABC):
     current_phase = 1
     current_floor = 1
     _phase_turn_started_for_current_turn = False
+    # Closing the reward screens after a fight
+    _reward_wait_since: float | None = None
+    _last_reward_tap = 0.0
+    _reward_taps = 0
 
     def __init__(self, battle_strategy: IBattleStrategy, callback: Callable | None = None):
         """Initialize the fighter instance with a (optional) callback to call when the fight has finished,
@@ -66,6 +71,7 @@ class IFighter(abc.ABC):
         with self._lock:
             self.exit_thread = False
             self.current_state = FightingStates.FIGHTING
+            self._reward_wait_since = None
             self.available_card_slots = 0
             # The hand will be a tuple of: the list of original cards in hand, and the list of indices to play
             self.current_hand: tuple[list[Card], list[int]] = None
@@ -136,6 +142,38 @@ class IFighter(abc.ABC):
         self.battle_strategy.increment_phase_turn()
         IFighter._phase_turn_started_for_current_turn = True
         return True
+
+    def tap_through_rewards(self, screenshot, window_location) -> None:
+        """After a fight: close reward screens, which have no OK button ("tap to continue").
+        A screen the bot doesn't know, with nothing else to press, gets a tap too, or it would wait there forever."""
+        if screenshot is None:
+            return
+        now = time.time()
+        if any(
+            find(image, screenshot)
+            for image in (
+                vio.ok_main_button,
+                vio.daily_quest_info,
+                vio.db_loading_screen,
+                vio.tavern_loading_screen,
+                vio.back,
+                vio.reconnect,
+            )
+        ):
+            self._reward_wait_since = None
+            return  # something else takes care of this screen
+        if self._reward_wait_since is None:
+            self._reward_wait_since = now
+            self._reward_taps = 0
+        title = find_reward_screen(screenshot)
+        if now - self._last_reward_tap < 2 or (title is None and now - self._reward_wait_since < 6):
+            return
+        self._last_reward_tap = now
+        self._reward_taps += 1
+        # The title first; if that doesn't close it, the empty space below
+        point = title if title and self._reward_taps % 2 else (270, 640)
+        print("[REWARD] Reward screen, tapping it away..." if title else "[REWARD] Unknown screen after the fight, tapping to continue...")
+        click_im(point, window_location)
 
     def _run_manual_forfeit_flow(self) -> None:
         """Standard pause/forfeit flow shared by beast fighters."""

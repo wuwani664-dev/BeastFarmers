@@ -175,6 +175,7 @@ class DogsFighter(IFighter):
 
         # Click on the OK button to end the fight
         find_and_click(vio.ok_main_button, screenshot, window_location)
+        self.tap_through_rewards(screenshot, window_location)
 
         # Only consider the fight complete if we see the loading screen, in case we need to click OK multiple times
         if find(vio.db_loading_screen, screenshot):

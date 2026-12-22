@@ -14,6 +14,7 @@ from utilities.general_farmer_interface import (
 from utilities.general_farmer_interface import States as GlobalStates
 from utilities.logging_utils import LoggerWrapper
 from utilities.app_config import get_minutes_to_wait_before_login
+from utilities.general_fighter_interface import FightingStates
 from utilities.utilities import (
     click_battle_menu,
     click_in_weekly_tab,
@@ -22,6 +23,7 @@ from utilities.utilities import (
     drag_im,
     find,
     find_and_click,
+    find_reward_screen,
     find_floor_coordinates,
     score_template,
     screenshot_testing,
@@ -344,7 +346,10 @@ class DemonicBeastFarmer(IFarmer):
         find_and_click(vio.close, screenshot, window_location, threshold=0.8)
 
         # If first reward
-        find_and_click(vio.first_reward, screenshot, window_location)
+        if not find_and_click(vio.first_reward, screenshot, window_location) and find_reward_screen(screenshot):
+            # Its other look: the fighter closes it. A reward also means we won, even if we missed the victory screen
+            if self.fight_thread is not None and self.fighter.current_state == FightingStates.FIGHTING:
+                self.fighter.current_state = FightingStates.FIGHTING_COMPLETE
 
         # Set the fight thread ONLY if we haven't changed the current state (due to a callback, for instance!)
         if (self.fight_thread is None or not self.fight_thread.is_alive()) and (
