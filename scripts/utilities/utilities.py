@@ -141,13 +141,35 @@ def count_immortality_buffs(screenshot: np.ndarray, threshold=0.7) -> int:
     return count_needle_image(vio.immortality_buff, screenshot, threshold)
 
 
+_RECONNECT_EVERY = 4.0  # seconds between two presses of Reconnect
+_RECONNECT_TRIES = 45  # about 3 minutes of failed presses, then Restart
+_reconnect = {"tries": 0, "last": 0.0}
+
+
+def seconds_since_reconnect() -> float:
+    """Seconds since the bot last pressed Reconnect (infinity if it never did)."""
+    return time.time() - _reconnect["last"] if _reconnect["last"] else float("inf")
+
+
 def check_for_reconnect() -> bool:
     """Return True if we can keep running, False if restart is needed."""
     wait_if_paused()
     screenshot, window_location = capture_window()
 
-    if find_and_click(vio.reconnect, screenshot, window_location):
-        print("Reconnecting...")
+    if find(vio.reconnect, screenshot):
+        since = seconds_since_reconnect()
+        if since < _RECONNECT_EVERY:
+            return True  # just pressed it: give the game a moment
+        _reconnect["tries"] = 1 if since > 60 else _reconnect["tries"] + 1
+        tries = _reconnect["tries"]
+        if tries > _RECONNECT_TRIES and find_and_click(vio.restart, screenshot, window_location):
+            print("[RECONNECT] Still no connection, pressing Restart instead...")
+            _reconnect["tries"] = 0
+            return False
+        if find_and_click(vio.reconnect, screenshot, window_location):
+            _reconnect["last"] = time.time()
+            if tries == 1 or tries % 5 == 0:
+                print(f"[RECONNECT] Lost the connection, pressing Reconnect... (try {tries})")
         return True
 
     if find_and_click(vio.restart, screenshot, window_location):

@@ -29,7 +29,9 @@ The requirements box shows the team for the options you picked. Dailies and Dail
 ## Good to know
 
 - F12 stops every farmer.
-- Settings has the optional game password (to log back in) and phone alerts through ntfy. They stay on your PC, in
+- Lost connection: the bot presses Reconnect by itself. Save your game password under Auto log-in on a farmer's page
+  and it also logs back in and carries on.
+- The password and the ntfy alert topic (Settings) stay on your PC as plain text, in
   `scripts\config`, so don't share that folder after filling them in.
 - There is no Update button: new versions are on the
   [Releases page](https://github.com/wuwani664-dev/BeastFarmers/releases/latest).

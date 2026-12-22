@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import datetime
 from enum import Enum
 
+import pyautogui
 import utilities.vision_images as vio
 from utilities.capture_window import capture_window
 from utilities.constants import *
@@ -12,7 +13,7 @@ from utilities.coordinates import Coordinates
 from utilities.daily_farming_logic import DailyFarmer
 from utilities.daily_farming_logic import States as DailyFarmerStates
 from utilities.general_fighter_interface import IFighter
-from utilities.app_config import get_game_sync_code, get_minutes_to_wait_before_login, wait_if_paused
+from utilities.app_config import config, get_game_sync_code, get_minutes_to_wait_before_login, wait_if_paused
 from utilities.utilities import (
     check_for_reconnect,
     close_game,
@@ -20,6 +21,8 @@ from utilities.utilities import (
     find,
     find_and_click,
     press_key,
+    seconds_since_reconnect,
+    send_push_notification,
     type_word,
 )
 
@@ -79,6 +82,13 @@ class IFarmer(metaclass=IFarmerMeta):
     last_login_try: float = 0.0
     LOGIN_BACKOFF = (0, 60, 120, 300, 600, 900, 1800)  # seconds before retry 1, 2, 3, ...
     first_login: bool = False
+    # Typing the password: a wrong one must not be typed forever
+    PASSWORD_TRIES = 4
+    PASSWORD_RETRY_SECONDS = 20
+    password_tries: int = 0
+    last_password_try: float = 0.0
+    _last_password_load: float = 0.0
+    _password_warned: bool = False
 
     # To allow every farmer instance to do dailies
     daily_farmer = None
@@ -189,6 +199,9 @@ class IFarmer(metaclass=IFarmerMeta):
             elif check_reconnect and not do_slow_checks:
                 wait_if_paused()  # check_for_reconnect did this on every step
 
+            if do_slow_checks:
+                self.resume_route_after_reconnect(login_return_state)
+
             self.before_state_loop_iteration()
 
             try:  # info popups no state handles (e.g. "Challenge restrictions removed!")
@@ -229,6 +242,71 @@ class IFarmer(metaclass=IFarmerMeta):
 
             state_handler()
             time.sleep(step_sleep)
+
+    def resume_route_after_reconnect(self, route_state):
+        """Reconnect can drop us in the tavern in the middle of a step: start the farmer's route again from there."""
+        if seconds_since_reconnect() > 90 or self.current_state in (
+            route_state,
+            States.LOGIN_SCREEN,
+            States.DAILY_RESET,
+            States.CHECK_IN,
+            States.DAILIES_STATE,
+            States.FORTUNE_CARD,
+        ):
+            return
+        screenshot, _ = capture_window()
+        if find(vio.reconnect, screenshot):
+            return  # the popup is still up
+        if find(vio.battle_menu, screenshot, threshold=0.6) or find(vio.battle_menu_button, screenshot, threshold=0.75):
+            print("[RECONNECT] Back in the tavern, continuing the farmer from there.")
+            self.stop_fighter_thread()
+            self.current_state = route_state
+
+    @staticmethod
+    def load_saved_password():
+        """No password given at the start: use the saved one. Re-read now and then, so saving it in the
+        window also helps a farmer that is already running."""
+        if IFarmer.password or time.time() - IFarmer._last_password_load < 10:
+            return
+        IFarmer._last_password_load = time.time()
+        config.reload()
+        saved = str(config.get("game_password") or "").strip()
+        if saved:
+            IFarmer.password = saved
+
+    def _password_ready(self) -> bool:
+        """Whether to type the password now (says why not, once)."""
+        self.load_saved_password()
+        problem = None
+        if not IFarmer.password:
+            problem = "The game asks for the password, but none is saved. Save it in the farmer's Setup, or log in yourself."
+        elif IFarmer.password_tries >= IFarmer.PASSWORD_TRIES:
+            problem = (
+                f"Logging in failed {IFarmer.password_tries} times, so I stopped typing the password. "
+                "Check the saved password, then restart the farmer (or log in yourself)."
+            )
+        if problem:
+            if not IFarmer._password_warned:
+                IFarmer._password_warned = True
+                print(f"[LOGIN] {problem}")
+                send_push_notification(problem)
+            time.sleep(1)
+            return False
+        if time.time() - IFarmer.last_password_try < IFarmer.PASSWORD_RETRY_SECONDS:
+            time.sleep(1)  # the last try may still be loading
+            return False
+        IFarmer._password_warned = False
+        IFarmer.password_tries += 1
+        IFarmer.last_password_try = time.time()
+        return True
+
+    @staticmethod
+    def _type_password():
+        """Empty the selected field (a failed try leaves its text there), then type the password."""
+        pyautogui.press("end")
+        pyautogui.press("backspace", presses=40, interval=0.01)
+        type_word(IFarmer.password)
+        press_key("enter")
 
     def stop_fighter_thread(self):
         """Send a STOP signal to the IFighter thread"""
@@ -306,6 +384,8 @@ class IFarmer(metaclass=IFarmerMeta):
 
         if find(vio.tavern, screenshot):
             IFarmer.login_tries = 0
+            IFarmer.password_tries = 0
+            IFarmer._password_warned = False
             print("Logged in successfully! Going back to the previous state...")
             self.current_state = States.DAILY_RESET if IFarmer.doing_dailies else initial_state
             login_attempted = True
@@ -348,6 +428,35 @@ class IFarmer(metaclass=IFarmerMeta):
         elif find_and_click(vio.yes, screenshot, window_location):
             print("Downloading update...")
 
+        # The password pages come before the back-off: that one only spaces out the taps on the title screen
+        elif find(vio.sync_code, screenshot):
+            # The 'sync data' page: type the sync code, then the password
+            sync_code = get_game_sync_code()
+            if sync_code is None:
+                print("We're on the 'sync data' page, but there's no sync code in Settings. Can't log in!")
+                time.sleep(5)
+                return
+            if self._password_ready():
+                print("We're on the 'sync data' page, logging in with the sync code...")
+                find_and_click(
+                    vio.sync_code,
+                    screenshot,
+                    window_location,
+                    point_coordinates=Coordinates.get_coordinates("sync_code"),
+                    sleep_time=0.5,
+                )
+                type_word(sync_code)
+                find_and_click(vio.password, screenshot, window_location, sleep_time=0.5)
+                self._type_password()
+                time.sleep(3)  # Wait for proper login
+
+        elif find(vio.password, screenshot):
+            if self._password_ready():
+                print(f"[LOGIN] Typing the password (try {IFarmer.password_tries} of {IFarmer.PASSWORD_TRIES})...")
+                find_and_click(vio.password, screenshot, window_location, sleep_time=0.5)
+                self._type_password()
+                time.sleep(3)  # Wait for proper login
+
         elif backing_off:
             time.sleep(1)  # waiting before the next login try
 
@@ -364,33 +473,6 @@ class IFarmer(metaclass=IFarmerMeta):
             print(f"Trying to log back in... (try {IFarmer.login_tries}; if it fails, next try in {nxt // 60 or nxt} "
                   f"{'min' if nxt >= 60 else 's'})")
 
-        # The 'sync data' page: type the sync code, then the password
-        elif find(vio.sync_code, screenshot):
-            sync_code = get_game_sync_code()
-            if sync_code is None:
-                print("We're on the 'sync data' page, but there's no sync code in Settings. Can't log in!")
-                time.sleep(5)
-                return
-            print("We're on the 'sync data' page, logging in with the sync code...")
-            find_and_click(
-                vio.sync_code,
-                screenshot,
-                window_location,
-                point_coordinates=Coordinates.get_coordinates("sync_code"),
-                sleep_time=0.5,
-            )
-            type_word(sync_code)
-            find_and_click(vio.password, screenshot, window_location, sleep_time=0.5)
-            type_word(IFarmer.password)
-            press_key("enter")
-            time.sleep(3)  # Wait for proper login
-
-        # Click on the password field
-        elif find_and_click(vio.password, screenshot, window_location):
-            # Type the password and press enter
-            type_word(IFarmer.password)
-            press_key("enter")
-
         # Update first_login flag only once if a successful login/reset was detected
         if login_attempted and IFarmer.first_login:
             print("First login attempt was successful!")
@@ -398,14 +480,15 @@ class IFarmer(metaclass=IFarmerMeta):
 
     def check_for_login_state(self):
         """Check whether we need to switch to the login state"""
-        if IFarmer.password is None:
-            # Skip the checks if we don't have a password
-            return
+        self.load_saved_password()
+        # The bot lost the connection a moment ago: whatever login page shows up now comes from that,
+        # so log back in right away (the waiting time in Settings is for when someone else logged in)
+        after_reconnect = seconds_since_reconnect() < 300
 
         screenshot, window_location = capture_window()
 
         # Check if duplicate connection, if so click on 'ok_main_button'
-        if find(vio.duplicate_connection, screenshot):
+        if IFarmer.password and find(vio.duplicate_connection, screenshot):
             find_and_click(vio.ok_main_button, screenshot, window_location)
 
             # And close the fighter thread if open
@@ -414,12 +497,15 @@ class IFarmer(metaclass=IFarmerMeta):
         elif self.current_state != States.LOGIN_SCREEN and (
             find(vio.password, screenshot)
             or find(vio.sync_code, screenshot)
-            # Right after re-opening the game, it may land on the title screen instead
-            or (IFarmer.first_login and find(vio.global_server, screenshot))
+            # After re-opening the game or a lost connection, it may land on the title screen instead
+            or ((IFarmer.first_login or after_reconnect) and find(vio.global_server, screenshot))
         ):
             self.current_state = States.LOGIN_SCREEN
             IFarmer.logged_out_time = time.time()
-            if IFarmer.first_login:
+            if after_reconnect and not IFarmer.first_login:
+                IFarmer.first_login = True
+                print("[RECONNECT] Back on the login screen. Logging in right away...")
+            elif IFarmer.first_login:
                 print("We're on the login screen after re-opening the game. Logging in right away...")
             else:
                 print(f"We've been logged out! Waiting {get_minutes_to_wait_before_login()} mins to log back in...")

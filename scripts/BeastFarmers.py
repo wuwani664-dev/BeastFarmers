@@ -2236,7 +2236,8 @@ class SettingsTab(QWidget):
             "If the game logs you out or lands on the 'sync data' page, the bot can sign back in "
             "using this password (and sync code). "
             "Leave the password blank if you don't want that. "
-            "After a logout, the bot waits the number of minutes below before it tries to log in."
+            "After a lost connection it logs in right away. If you log in on another device, "
+            "it waits the number of minutes below first."
         )
         pwd_help.setWordWrap(True)
         pwd_help.setStyleSheet(f"color: {C['muted']};")
@@ -2457,6 +2458,64 @@ def _game_ram_poller() -> _GameRamPoller:
 
 
 class FarmerTab(QWidget):
+    def _build_login_group(self) -> QGroupBox:
+        """Saved game password, so the farmer can log back in after a lost connection and carry on."""
+        group = QGroupBox("AUTO LOG-IN" if CYBER else "Auto log-in")
+        box = QVBoxLayout(group)
+        box.setContentsMargins(6, 12, 6, 6)
+        box.setSpacing(8)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.login_pw_edit = QLineEdit()
+        self.login_pw_edit.setEchoMode(QLineEdit.Password)
+        self.login_pw_edit.setPlaceholderText("Game password")
+        self.login_pw_edit.setMinimumHeight(36)
+        self.login_pw_edit.returnPressed.connect(self._save_login_password)
+        row.addWidget(self.login_pw_edit, 1)
+        save = QPushButton("Save")
+        save.setCursor(Qt.PointingHandCursor)
+        save.setMinimumHeight(36)
+        save.setToolTip("Save the game password on this PC (scripts/config/config.yaml). Save it empty to remove it.")
+        save.clicked.connect(self._save_login_password)
+        row.addWidget(save)
+        box.addLayout(row)
+        self.login_pw_note = QLabel()
+        self.login_pw_note.setWordWrap(True)
+        box.addWidget(self.login_pw_note)
+        self._refresh_login_group()
+        return group
+
+    def _refresh_login_group(self, error: str = ""):
+        saved = str(load_full_config_dict().get("game_password") or "").strip()
+        if not self.login_pw_edit.hasFocus() or self.login_pw_edit.text().strip() == saved:
+            self.login_pw_edit.setText(saved)
+        if error:
+            text, color = error, C["error"]
+        elif saved:
+            text, color = "Password saved. The farmer logs back in and continues.", C["running"]
+        else:
+            text, color = "No password saved: the farmer can reconnect, but not log in.", C["muted"]
+        self.login_pw_note.setText(text)
+        self.login_pw_note.setStyleSheet(f"font-size: 13px; color: {color}; border: none; background: transparent;")
+
+    def _save_login_password(self):
+        password = self.login_pw_edit.text().strip()
+        try:
+            save_config_updates({"game_password": password})
+            config.reload()
+        except Exception as e:
+            self._refresh_login_group(f"Couldn't save it: {e}")
+            return
+        settings = getattr(self.window(), "_settings_tab", None)  # the Settings page has the same field
+        if settings is not None:
+            settings.password_edit.setText(password)
+        self._refresh_login_group()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if hasattr(self, "login_pw_note"):
+            self._refresh_login_group()
+
     _COLOR_TAG_RE = re.compile(r"<color=([^>]+)>(.*?)</color>", re.IGNORECASE | re.DOTALL)
     _LINE_COLOR_RULES = [
         (re.compile(r"error|failed|exception|traceback|critical", re.I), "#ef4444"),
@@ -2656,6 +2715,8 @@ class FarmerTab(QWidget):
                     widget.currentTextChanged.connect(lambda _text: self._refresh_whale_mode())
             args_group.setLayout(args_layout)
             content.addWidget(args_group)
+            if self.farmer["script"] in PASSWORD_CLI_SCRIPTS:
+                content.addWidget(self._build_login_group())
 
             if self.farmer["name"] == "SA Coin Dungeon Farmer":
                 self.sa_chest_warning_label = QLabel()

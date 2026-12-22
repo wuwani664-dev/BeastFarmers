@@ -40,7 +40,7 @@ APP_CONFIG_DEFAULTS = {
     "max_notifications_per_incident": 5,
     "game_password": "",
     "game_sync_code": "",
-    "minutes_to_wait_before_login": 30,
+    "minutes_to_wait_before_login": 0,
     "game_version": "global",
 }
 
