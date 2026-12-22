@@ -292,6 +292,16 @@ class DemonicBeastFarmer(IFarmer):
 
         return db_floor
 
+    @staticmethod
+    def _floor_4_is_next(screenshot) -> bool:
+        """True if the arrow of the available floor is on the same row as the floor 4 ('Transcendent') entry."""
+        arrow = vio.available_floor.find(screenshot, threshold=0.8)
+        floor_4 = vio.floor_3_cleared_db.find(screenshot, threshold=0.7)
+        if arrow is None or floor_4 is None or not arrow.size or not floor_4.size:
+            return False
+        arrow_y = arrow[1] + arrow[3] / 2
+        return bool(floor_4[1] - 10 <= arrow_y <= floor_4[1] + floor_4[3] + 25)
+
     def proceed_to_floor_state(self):
         """Start the floor fight!"""
 
@@ -299,6 +309,14 @@ class DemonicBeastFarmer(IFarmer):
 
         # In case we didn't properly click it
         find_and_click(vio.ok_main_button, screenshot, window_location)
+
+        # The arrow points at floor 4: floors 1-3 are done, whatever our own count says
+        if self._floor_4_is_next(screenshot):
+            print("Floors 1-3 are cleared (floor 4 is next), moving to RESETTING_DB...")
+            with IFarmer._lock:
+                DemonicBeastFarmer.current_floor = 1
+            self.current_state = States.RESETTING_DB
+            return
 
         # Get the floor coordinates of the available floor, and click on the corresponding floor
         if floor_coordinates := find_floor_coordinates(screenshot):
@@ -374,9 +392,17 @@ class DemonicBeastFarmer(IFarmer):
         # We may have finished the fight already, let's check if we need to go back to the main screen
         if find(vio.available_floor, screenshot, threshold=0.9):
             # We finished the fight, let's go back to the main screen
+            # The fighter waits for the loading screen, which is easy to miss: count its result here then,
+            # or the floor count falls behind and we'd walk into floor 4 after floor 3
+            result = self.fighter.current_state if self.fight_thread is not None else None
             print("We finished the fight but are still fighting? Get outta here!")
             self.stop_fighter_thread()
-            self.current_state = States.READY_TO_FIGHT
+            if self.current_state != States.FIGHTING_FLOOR:
+                return  # the fighter reported it itself in the meantime
+            if result in (FightingStates.FIGHTING_COMPLETE, FightingStates.DEFEAT):
+                self.fight_complete_callback(victory=result == FightingStates.FIGHTING_COMPLETE)
+            else:
+                self.current_state = States.READY_TO_FIGHT
 
     def fight_complete_callback(self, victory=True, phase="unknown"):
         """Called when the fight logic completes."""
