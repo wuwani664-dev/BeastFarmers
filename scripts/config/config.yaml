@@ -1,0 +1,5 @@
+game_version: global
+stuck_timeout_minutes: 10
+notification_cooldown_minutes: 5
+max_notifications_per_incident: 5
+minutes_to_wait_before_login: 30

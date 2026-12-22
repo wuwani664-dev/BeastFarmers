@@ -1,0 +1,17 @@
+name: Release zip
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --format=zip --prefix=BeastFarmers/ -o BeastFarmers.zip HEAD
+          gh release create "$GITHUB_REF_NAME" BeastFarmers.zip --title "BeastFarmers $GITHUB_REF_NAME" --generate-notes
