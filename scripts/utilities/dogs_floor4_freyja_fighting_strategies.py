@@ -61,6 +61,11 @@ class DogsFloor4FreyjaBattleStrategy(DogsFloor4BattleStrategy):
     hold_pick_requested: bool = False
     _first_pick_holds: int = 0
 
+    # While the played cards attack, the slots can look empty and the animation gets read as a hand. Such a "hand" has
+    # no card we know and only ultimates / grounds / disabled cards: wait and look again, never decide anything on it.
+    MAX_UNREADABLE_HOLDS: Final[int] = 20
+    _unreadable_holds: int = 0
+
     # Card templates, by their name in vision_images.py
     FREYR_STANCE: Final[str] = "dogs_freyr_stance_cancel"
     FREYR_DEBUFF: Final[str] = "dogs_freyr_debuff"
@@ -118,6 +123,7 @@ class DogsFloor4FreyjaBattleStrategy(DogsFloor4BattleStrategy):
         self.restart_fight_requested = False
         self.hold_pick_requested = False
         self._first_pick_holds = 0
+        self._unreadable_holds = 0
         self.reset_hand_requested = False
         self._phase1_deviated = False
         self._phase1_resets_used = 0
@@ -204,6 +210,17 @@ class DogsFloor4FreyjaBattleStrategy(DogsFloor4BattleStrategy):
         self.hold_pick_requested = True
         return self._default_pick(hand_of_cards, picked_cards, phase)
 
+    def _is_animation(self, hand_of_cards: list[Card]) -> bool:
+        """True if this isn't a hand of cards, but the attack animation in its place."""
+        if any(
+            card.card_type not in (CardTypes.ULTIMATE, CardTypes.GROUND, CardTypes.DISABLED, CardTypes.NONE)
+            for card in hand_of_cards
+        ):
+            return False
+        known = (self.FREYR_STANCE, self.FREYR_DEBUFF, self.FREYJA_ST, self.FREYJA_AOE, self.FREYJA_ULT,
+                 self.GAWAIN_ST, self.GAWAIN_AOE)
+        return not any(self._card_matches_any(card, known) for card in hand_of_cards)
+
     def _debug_hand(self, hand_of_cards: list[Card]) -> None:
         """Print which known template each slot matches, to see what the bot actually recognises."""
         names = (
@@ -256,6 +273,15 @@ class DogsFloor4FreyjaBattleStrategy(DogsFloor4BattleStrategy):
 
         print(f"[FreyjaTeam] phase={phase} phase_turn={IBattleStrategy.phase_turn} pick={card_turn + 1} hand={len(hand_of_cards)}")
         self._debug_hand(hand_of_cards)
+        if self._is_animation(hand_of_cards):
+            if self._unreadable_holds < self.MAX_UNREADABLE_HOLDS:
+                self._unreadable_holds += 1
+                self.hold_pick_requested = True
+                print(f"[FreyjaTeam] That's an animation, not our hand: waiting ({self._unreadable_holds}/{self.MAX_UNREADABLE_HOLDS}).")
+            else:
+                print("[FreyjaTeam] Still no hand we know, using the default pick.")
+            return self._default_pick(hand_of_cards, picked_cards, phase)
+        self._unreadable_holds = 0
         if (
             phase == 1
             and card_turn == self.PHASE1_CHECK_AFTER_PICKS

@@ -215,12 +215,11 @@ class DogsFloor4Fighter(DogsFighter):
             self.battle_strategy.reset_hand_requested = False
             self.battle_strategy.hold_pick_requested = False
             if not self._press_reset(window_location, screenshot):
-                # No button to press, fall back to restarting the fight
-                self.battle_strategy.restart_fight_requested = True
+                print("[Reset] Playing on without a reset.")  # never give up the fight over this
             return Card()
         if getattr(self.battle_strategy, "hold_pick_requested", False):
             self.battle_strategy.hold_pick_requested = False
-            print("Planned first card isn't visible yet; not clicking anything, reading the hand again.")
+            print("Not clicking anything yet, reading the hand again.")
             time.sleep(0.4)
             return Card()
         return super()._play_card(list_of_cards, index, window_location, screenshot=screenshot)
