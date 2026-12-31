@@ -26,6 +26,7 @@ APP_CONFIG_KEYS = frozenset(
         "ignore_daily_demons",
         "no_rt_seconds",
         "click_recheck",
+        "go_home_on_stop",
         "status_screenshot_minutes",
         "game_sync_code",
         "minutes_to_wait_before_login",

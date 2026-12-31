@@ -577,6 +577,14 @@ Tune your gear so you can guarantee that.<br>
 • Clears Hall of Genesis Floors 1-3, then resets, like the other Demonic Beasts<br>
 • The party is locked for all 3 floors: set it before starting</p>
     """,
+    "Surtr Farmer escanor": """
+<p><strong>Requirements (Team: escanor):</strong><br>
+• Team: LR Mael/Escanor, Ellie, new Margaret, LR Ellatte (any order, cards are found by picture)<br>
+• <strong>Descent of the Sun</strong> (red talent) turns him into Escanor and removes Surtr's stance: used whenever it's ready<br>
+• <strong>Descent of Heavenly Light</strong> (blue talent) turns him into Mael and cleanses: used when cards are disabled<br>
+• Clears Hall of Genesis Floors 1-3, then resets, like the other Demonic Beasts<br>
+• The party is locked for all 3 floors: set it before starting</p>
+    """,
     "Demonic Beast Rotation": """
 <p>Farms floors 1-3 of Bird, Deer and Dogs in turn, using each beast's own strategy.<br>
 • <strong>Clears per beast</strong>: floor 3 clears before switching to the next beast ('inf' = never switch)<br>
@@ -620,14 +628,14 @@ Tune your gear so you can guarantee that.<br>
 
 # Farmers whose picture follows the picked team: farmer -> {team: image in gui_images}. Other teams keep FARMER_IMAGES
 TEAM_IMAGES = {
-    "Surtr Farmer": {"goddess": "surtr_goddess_team.png"},
+    "Surtr Farmer": {"goddess": "surtr_goddess_team.png", "escanor": "surtr_escanor_team.png"},
 }
 
 # Maps base farmer names to whale-mode display overrides.
 # Farmers whose requirements box follows the picked team: farmer -> {team: requirements key}
 TEAM_REQUIREMENTS = {
     "Rat Farmer": {"default": "Rat Farmer", "ellie": "Rat Farmer Ellie"},
-    "Surtr Farmer": {"joker": "Surtr Farmer", "goddess": "Surtr Farmer goddess"},
+    "Surtr Farmer": {"joker": "Surtr Farmer", "goddess": "Surtr Farmer goddess", "escanor": "Surtr Farmer escanor"},
 }
 
 WHALE_MODE_CONFIG = {
@@ -894,7 +902,7 @@ FARMERS = [
                 "name": "--team",
                 "label": "Team",
                 "type": "dropdown",
-                "choices": ["joker", "goddess"],
+                "choices": ["joker", "goddess", "escanor"],
                 "default": "joker",
             },
             {"name": "--do-dailies", "label": "Do Dailies (2am PST)", "type": "checkbox", "default": False},

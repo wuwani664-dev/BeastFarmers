@@ -1,9 +1,10 @@
 """7DS memory watch: the game leaks (about 2 GB -> 5 GB over time). A background thread reads its RAM once a minute;
 when it is over the limit, the farmer restarts the game at its next idle moment (demon farmer: while waiting for
-invites, never with an invite on screen, in a room or in a fight). The check runs in its own thread, so it never
-slows the invite loop down.
+invites, never with an invite on screen, in a room or in a fight; Knighthood Boss: between two runs). The check runs
+in its own thread, so it never slows the invite loop down.
 
-config.yaml: game_ram_limit_gb (default 4.0, 0 = off)
+config.yaml: game_ram_limit_gb (default 4.0, 0 = off), set on the farmer's page. Read fresh every time, so changing it
+works while the farmer is running.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import subprocess
 import threading
 import time
 
-from utilities.app_config import config
+from utilities.app_config import get_config_yaml_path, load_yaml_config
 
 _CHECK_EVERY = 60.0
 _GAME_EXE = "7dsgc.exe"
@@ -25,8 +26,8 @@ _started = False
 
 def limit_gb() -> float:
     try:
-        return max(0.0, float(config.get("game_ram_limit_gb", 4.0)))
-    except (TypeError, ValueError):
+        return max(0.0, float(load_yaml_config(get_config_yaml_path()).get("game_ram_limit_gb", 4.0)))
+    except Exception:  # no file yet, or it is being written right now
         return 4.0
 
 
@@ -54,8 +55,11 @@ def _loop():
         time.sleep(_CHECK_EVERY)
         lim = limit_gb()
         if lim <= 0:
+            restart_due.clear()
             continue
         last_gb = game_ram_gb()
+        if last_gb <= lim:
+            restart_due.clear()
         if last_gb > lim and not restart_due.is_set():
             print(f"[RAM] 7DS is using {last_gb:.1f} GB (limit {lim:g} GB) - restarting the game at the next idle moment.")
             restart_due.set()

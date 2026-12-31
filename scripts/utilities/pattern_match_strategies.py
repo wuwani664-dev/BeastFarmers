@@ -34,6 +34,10 @@ class TemplateMatchingStrategy:
         match_threshold = kwargs.get("threshold", 0.5)
         method = kwargs.get("cv_method", cv2.TM_CCOEFF_NORMED)
 
+        # The game window is tiny for a moment while it opens or is minimized: nothing can be found on it
+        if image.shape[0] < template.shape[0] or image.shape[1] < template.shape[1]:
+            return np.empty(0), np.empty(0)
+
         # Perform template matching
         match_result = cv2.matchTemplate(image, template, method)
 

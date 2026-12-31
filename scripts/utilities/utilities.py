@@ -1245,6 +1245,8 @@ def find_battle_icon(screenshot: np.ndarray, threshold=0.75):
 
 def print_setup_check() -> None:
     """Say in the log what usually makes the bot blind or its clicks useless: window size and administrator rights."""
+    if str(config.get("game_version", "")).strip().lower() == "japan":
+        print("[CHECK] Game version: Japan (only for the Japanese game; for the English one switch it to Global).")
     want_w, want_h = 538, 921  # game window size the bot's pictures are made for
     try:
         hwnd = win32gui.FindWindow(None, "7DS")
@@ -1269,6 +1271,43 @@ def print_setup_check() -> None:
                   "Close the bot, open it again and say yes to the administrator question.")
     except Exception as exc:
         print(f"[CHECK] setup check failed: {exc!r}")
+
+
+_language_checked = False
+
+
+def warn_wrong_game_version() -> None:
+    """The bot is on Game Version = Japan but the game is in English: say so once. With the Japanese pictures it can't
+    see the English buttons and just stands in the tavern. Does nothing on Global."""
+    global _language_checked
+    if _language_checked:
+        return
+    try:
+        from utilities.app_config import get_game_version
+
+        if get_game_version() != "japan":
+            _language_checked = True
+            return
+        screenshot, _ = capture_window()
+        english = cv2.imread(os.path.join("images", "battle_menu.jpg"))  # the tavern's "Battle" in both languages
+        japanese = cv2.imread(os.path.join("images", "japan", "battle_menu.jpg"))
+        if screenshot is None or english is None or japanese is None:
+            return
+        area = screenshot[600:800, 380:, :3]  # lower right, where the Battle button is
+        score_en, score_jp = score_template(area, english)[0], score_template(area, japanese)[0]
+        if score_jp >= 0.7 and score_jp > score_en:
+            _language_checked = True  # really the Japanese game
+        elif score_en >= 0.7 and score_en > score_jp + 0.15:
+            _language_checked = True
+            text = (
+                "The bot is set to Japan, but the game is in English, so it can't see the buttons. "
+                "Press Stop, click 'Japan' in the bar at the top so it says 'Global', then press Start."
+            )
+            print_clr(f"[CHECK] WARNING: {text}", color="#ef4444")
+            send_push_notification(text, screenshot)
+    except Exception as exc:
+        _language_checked = True
+        print(f"[CHECK] game version check failed: {exc!r}")
 
 
 def click_in_weekly_tab(entry: Vision, screenshot: np.ndarray, window_location, threshold=0.7) -> bool:

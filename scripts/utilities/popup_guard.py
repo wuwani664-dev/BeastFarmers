@@ -108,6 +108,7 @@ def due() -> bool:
 
 _INVENTORY = "inventory_full.png"
 _last_inventory_alert = 0.0
+inventory_full_at = 0.0  # when the popup last showed (the Knighthood Boss farmer can sell red stones then)
 
 
 def _find(screenshot, tmpl):
@@ -118,7 +119,7 @@ def _find(screenshot, tmpl):
 def _close_inventory_full(screenshot, window_location) -> bool:
     """"Cannot acquire any more. Please sell any unneeded items." - nothing the bot can do about it: close it with
     the red X (top right of the box) and alert the phone at most once an hour so the inventory gets cleared."""
-    global _last_inventory_alert
+    global _last_inventory_alert, inventory_full_at
     tmpl = _load("inventory_full", _INVENTORY)
     if tmpl is None:
         return False
@@ -131,6 +132,7 @@ def _close_inventory_full(screenshot, window_location) -> bool:
     h, w = screenshot.shape[:2]
     cx, cy = max(0, min(w - 1, cx)), max(0, min(h - 1, cy))
     print(f"[POPUP] 'inventory full' ({score:.2f}) - closing it with the X")
+    inventory_full_at = time.time()
     click_im((cx, cy), window_location, sleep_after_click=0.3)
     time.sleep(0.8)
     if time.time() - _last_inventory_alert > 3600:

@@ -11,7 +11,7 @@ from utilities.card_data import Card
 from utilities.dogs_fighter import DogsFighter
 from utilities.dogs_floor4_fighting_strategies import DogsFloor4BattleStrategy
 from utilities.general_fighter_interface import FightingStates, IFighter
-from utilities.utilities import capture_window, find
+from utilities.utilities import capture_window, click_im, find, find_rect
 
 
 class DogsFloor4Fighter(DogsFighter):
@@ -188,28 +188,18 @@ class DogsFloor4Fighter(DogsFighter):
         return super()._set_phase(new_phase)
 
     def _press_reset(self, window_location, screenshot=None) -> bool:
-        """Find the in-game Reset button and click it. Returns False if it can't be found/clicked.
-
-        TODO: ``vio.reset_button`` must exist in vision_images.py (crop of the Reset button), and the click
-        below must use the same click helper as the other fighters.
-        """
+        """Find the in-game Reset button and click it. Returns False if it can't be found/clicked."""
         template = getattr(vio, "reset_button", None)
         if template is None or getattr(template, "needle_img", None) is None:
             print("[Reset] vio.reset_button is not set up, can't press Reset.")
             return False
         if screenshot is None:
             screenshot, window_location = capture_window()
-        position = find(template, screenshot, threshold=0.7)
-        if not position:
+        position = find_rect(template, screenshot, threshold=0.7)
+        if position is None:
             print("[Reset] Reset button not found.")
             return False
-        try:
-            from utilities.utilities import click_im  # TODO: replace with your project's click helper
-
-            click_im(position, window_location)
-        except Exception as e:  # noqa: BLE001
-            print(f"[Reset] Couldn't click the Reset button: {e}")
-            return False
+        click_im(position, window_location)
         print("[Reset] Pressed Reset, waiting for the hand to redeal.")
         time.sleep(0.8)
         return True

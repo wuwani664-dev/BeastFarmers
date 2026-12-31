@@ -2,7 +2,8 @@ import argparse
 
 from utilities.farming_factory import FarmingFactory
 from utilities.surtr_farming_logic import States, SurtrFarmer
-from utilities.surtr_fighter import SurtrFighter, SurtrGoddessFighter
+from utilities.surtr_fighter import SurtrEscanorFighter, SurtrFighter, SurtrGoddessFighter
+from utilities.surtr_escanor_fighting_strategies import SurtrEscanorBattleStrategy
 from utilities.surtr_fighting_strategies import SurtrBattleStrategy
 from utilities.surtr_goddess_fighting_strategies import SurtrGoddessBattleStrategy
 
@@ -10,6 +11,7 @@ from utilities.surtr_goddess_fighting_strategies import SurtrGoddessBattleStrate
 TEAMS = {
     "joker": (SurtrBattleStrategy, SurtrFighter),  # Joker / Queen / Violet / The Other Ban
     "goddess": (SurtrGoddessBattleStrategy, SurtrGoddessFighter),  # Ellie / Margaret / Violet / Ellatte
+    "escanor": (SurtrEscanorBattleStrategy, SurtrEscanorFighter),  # Mael/Escanor / Ellie / Margaret / Ellatte
 }
 
 
@@ -23,7 +25,8 @@ def main():
         type=str,
         choices=list(TEAMS),
         default="joker",
-        help="joker = Joker/Queen/Violet/Other Ban, goddess = Ellie/Margaret/Violet/Ellatte (default: joker)",
+        help="joker = Joker/Queen/Violet/Other Ban, goddess = Ellie/Margaret/Violet/Ellatte, "
+        "escanor = Mael-Escanor/Ellie/Margaret/Ellatte (default: joker)",
     )
     parser.add_argument("--do-dailies", action="store_true", default=False, help="Do dailies (default: False)")
     parser.add_argument(

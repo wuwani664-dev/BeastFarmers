@@ -22,6 +22,7 @@ from utilities.utilities import (
     find_and_click,
     press_key,
     print_setup_check,
+    warn_wrong_game_version,
     seconds_since_reconnect,
     send_push_notification,
     type_word,
@@ -203,6 +204,8 @@ class IFarmer(metaclass=IFarmerMeta):
 
             if do_slow_checks:
                 self.resume_route_after_reconnect(login_return_state)
+                if not keep_old_timing:  # never while waiting for an invite
+                    warn_wrong_game_version()
 
             self.before_state_loop_iteration()
 

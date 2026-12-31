@@ -14,6 +14,11 @@ _CAPTURE_LOCK = threading.RLock()
 _DEFAULT_CAPTURE_RETRIES = 3
 _RETRY_DELAY_SECONDS = 0.05
 
+# The window frame around the game at 125% Windows scaling, which all pictures and positions were made with: left, top,
+# and what it adds to the game area in total. Other scalings have another frame (100%: 16x39, 150%: 22x56).
+_FRAME_LEFT, _FRAME_TOP = 9, 38
+_FRAME_WIDTH, _FRAME_HEIGHT = 18, 47
+
 
 class _RECT(ctypes.Structure):
     _fields_ = [
@@ -141,6 +146,16 @@ def _get_7ds_capture_region(*, kind: str, attempt: int, max_attempts: int) -> tu
         capture_origin = (window_rect[0], window_rect[1])
         w = window_rect[2] - window_rect[0]
         h = window_rect[3] - window_rect[1]
+
+        # Another frame than usual: measure from the game area, so the screenshot has the same size and everything in it
+        # is in the same place on every PC. Clicks use the same corner, so they fit too.
+        stage = "GetClientRect"
+        client_rect = win32gui.GetClientRect(hwnd_target)
+        client_width, client_height = client_rect[2] - client_rect[0], client_rect[3] - client_rect[1]
+        if client_width > 0 and client_height > 0 and (w - client_width, h - client_height) != (_FRAME_WIDTH, _FRAME_HEIGHT):
+            client_x, client_y = win32gui.ClientToScreen(hwnd_target, (0, 0))
+            capture_origin = (client_x - _FRAME_LEFT, client_y - _FRAME_TOP)
+            w, h = client_width + _FRAME_WIDTH, client_height + _FRAME_HEIGHT
 
         border_pixels = 2
         w = w - (border_pixels * 2)

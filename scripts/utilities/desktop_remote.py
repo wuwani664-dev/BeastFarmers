@@ -111,6 +111,47 @@ _LEFTDOWN, _LEFTUP, _RIGHTDOWN, _RIGHTUP, _WHEEL, _HWHEEL = 0x2, 0x4, 0x8, 0x10,
 _KEYUP, _UNICODE, _EXTENDED = 0x2, 0x4, 0x1
 
 
+def _is_elevated(pid: int | None = None) -> bool:
+    """True if the process (None = this one) runs as administrator."""
+    k32, adv = ctypes.windll.kernel32, ctypes.windll.advapi32
+    h = k32.GetCurrentProcess() if pid is None else k32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    tok = wintypes.HANDLE()
+    try:
+        if not adv.OpenProcessToken(h, 0x0008, ctypes.byref(tok)):  # TOKEN_QUERY
+            return False
+        elev, size = wintypes.DWORD(), wintypes.DWORD()
+        ok = adv.GetTokenInformation(tok, 20, ctypes.byref(elev), 4, ctypes.byref(size))  # TokenElevation
+        k32.CloseHandle(tok)
+        return bool(ok and elev.value)
+    finally:
+        if pid is not None:
+            k32.CloseHandle(h)
+
+
+def _blocked_by_admin(x: int, y: int) -> str:
+    """Windows ignores clicks from a normal program into a window that runs as administrator (UIPI). Name it."""
+    try:
+        if _is_elevated():
+            return ""
+        hwnd = user32.WindowFromPoint(wintypes.POINT(x, y))
+        if not hwnd:
+            return ""
+        root = user32.GetAncestor(hwnd, 2) or hwnd  # GA_ROOT
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
+        if pid.value and _is_elevated(pid.value):
+            buf = ctypes.create_unicode_buffer(120)
+            user32.GetWindowTextW(root, buf, 120)
+            title = buf.value or "that window"
+            return (f"Windows blocks taps into '{title}': it runs as administrator and the NaniBot helper doesn't. "
+                    "Start it normally (not 'Run as administrator'), or run the helper as admin.")
+    except Exception:
+        return ""
+    return ""
+
+
 def mouse(data: dict) -> str:
     action = str(data.get("action", ""))
     w, h = screen_size()
@@ -141,6 +182,12 @@ def mouse(data: dict) -> str:
                 _send(_mouse(_HWHEEL, dx))
         else:
             return "Unknown mouse action."
+        if action in ("click", "doubleclick", "rightclick", "down"):
+            pt = wintypes.POINT()
+            if user32.GetCursorPos(ctypes.byref(pt)):
+                why = _blocked_by_admin(pt.x, pt.y)
+                if why:
+                    return why
     return "ok"
 
 

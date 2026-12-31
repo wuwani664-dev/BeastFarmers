@@ -812,3 +812,12 @@ kimara_shin_concentrated_fire_video = Vision("kimara\\video\\shin_concentrated_f
 kimara_ban_dangerous_block_video = Vision("kimara\\video\\ban_dangerous_block.png")
 kimara_ban_pink_video = Vision("kimara\\video\\ban_pink.png")
 kimara_pink_card = Vision("kimara\\pink_card.png")  # older name, kept for compatibility
+
+# Mael/Escanor (Surtr --team escanor)
+sd_card_heavenly_retribution = Vision("supreme_deity\\sd_card_heavenly_retribution.png")  # Mael form, single target
+sd_card_brilliant_judgement = Vision("supreme_deity\\sd_card_brilliant_judgement.png")  # Mael form, AOE
+sd_card_divine_sword = Vision("supreme_deity\\sd_card_divine_sword.png")  # Escanor form, single target
+sd_card_divine_mace = Vision("supreme_deity\\sd_card_divine_mace.png")  # Escanor form, AOE
+sd_talent_descent_sun = Vision("supreme_deity\\sd_talent_descent_sun.png")  # Mael form's talent (red, ready)
+sd_talent_descent_light = Vision("supreme_deity\\sd_talent_descent_light.png")  # Escanor form's talent (blue, ready)
+sd_card_mael_ult = Vision("supreme_deity\\sd_card_mael_ult.png")  # Mael/Escanor's ult, 700% AOE

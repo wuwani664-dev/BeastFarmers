@@ -356,6 +356,7 @@ class _RemoteWeb(QObject):
     _BOT_SETTINGS = {
         "status_screenshot_minutes": (int, 60, 0, 1440, "Status picture every (minutes, 0 = off)"),
         "click_recheck": (bool, True, None, None, "Click again when a click didn't change the screen"),
+        "go_home_on_stop": (bool, True, None, None, "Go back to the tavern when I press Stop"),
         "stuck_timeout_minutes": (int, 10, 1, 240, "Minutes without progress before it asks for help"),
         "game_ram_limit_gb": (float, 4.0, 1.0, 32.0, "Restart 7DS above this RAM (GB)"),
         "minutes_to_wait_before_login": (int, 30, 0, 1440, "Minutes to wait before logging back in"),
