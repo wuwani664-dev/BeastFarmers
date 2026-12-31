@@ -2,7 +2,7 @@
 
 Demonic beasts only. Based on [PhantomPilots/AutoFarming](https://github.com/PhantomPilots/AutoFarming).
 
-**Download:** get `BeastFarmers.zip` from the [latest release](https://github.com/wuwani664-dev/BeastFarmers/releases/latest) and extract it.
+**Download:** [BeastFarmers zip](https://github.com/wuwani664-dev/BeastFarmers/archive/refs/heads/main.zip) (always the newest version), then extract it.
 
 Use at your own risk.
 
@@ -33,8 +33,8 @@ The requirements box shows the team for the options you picked. Dailies and Dail
   and it also logs back in and carries on.
 - The password and the ntfy alert topic (Settings) stay on your PC as plain text, in
   `scripts\config`, so don't share that folder after filling them in.
-- There is no Update button: new versions are on the
-  [Releases page](https://github.com/wuwani664-dev/BeastFarmers/releases/latest).
+- Updates: the bot looks for a new version every 10 minutes. When there is one, a green UPDATE button shows in the top
+  bar. It keeps your settings, restarts the bot and starts your farmer again.
 
 ## The bot does nothing or doesn't press Battle
 

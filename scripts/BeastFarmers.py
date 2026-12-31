@@ -91,6 +91,7 @@ from utilities.app_config import (
     test_ntfy_connection,
 )
 
+from gui.bot_update_ui import BotUpdates
 from gui.common import _LiveLog, _demon_rewards_text, _discord_log  # noqa: E402 (split out)
 from gui import cyber_theme as _cyber  # noqa: E402 (cyberpunk look)
 from gui.remote_web import _REMOTE_WEB_PAGE, _RemoteWeb  # noqa: E402 (split out)
@@ -1495,6 +1496,7 @@ class AboutTab(QWidget):
     def __init__(self, restart_safe_supplier=None, parent=None):
         super().__init__(parent)
         self.update_process = None
+        self.bot_updates = None  # set by the window
         self.updating = False
         self.repo_root = os.path.dirname(os.path.dirname(__file__))
         self.gui_file_path = os.path.abspath(__file__)
@@ -1630,7 +1632,6 @@ class AboutTab(QWidget):
         for b in (self.update_btn, github_btn, discord_btn):
             b.setCursor(Qt.PointingHandCursor)
             btns.addWidget(b)
-        self.update_btn.hide()  # standalone copy: updates come as a new zip
         btns.addStretch(1)
         layout.addLayout(btns)
         _neon(self.update_btn, C["accent"])
@@ -1739,7 +1740,6 @@ class AboutTab(QWidget):
         )
         self.update_btn.clicked.connect(self.on_update_clicked)
         btn_layout.addWidget(self.update_btn)
-        self.update_btn.hide()  # standalone copy: updates come as a new zip
 
         # GitHub button
         github_btn = QPushButton("🐙 GitHub")
@@ -1819,7 +1819,10 @@ class AboutTab(QWidget):
         layout.addWidget(cta_label)
 
     def on_update_clicked(self):
-        """Handle update button click - run git stash then git pull"""
+        """Handle update button click"""
+        if self.bot_updates is not None:
+            self.bot_updates.clicked()
+            return
         if self.updating:
             return  # Already updating
 
@@ -4941,6 +4944,8 @@ class MainWindow(QMainWindow):
         )
         self._update_available_label.setVisible(False)
         top_lay.addWidget(self._update_available_label)
+        self._bot_updates = BotUpdates(self, BTN_START, _RESUME_FILE, _restart_application)
+        top_lay.addWidget(self._bot_updates.button)
 
         top_lay.addStretch(1)
 
@@ -5028,6 +5033,8 @@ class MainWindow(QMainWindow):
 
     def _make_about_tab(self) -> "AboutTab":
         about_tab = AboutTab(restart_safe_supplier=lambda: not self._any_farmer_running())
+        about_tab.bot_updates = self._bot_updates
+        self._bot_updates.message.connect(about_tab.status_label.setText)
         about_tab.update_started.connect(self._on_manual_update_started)
         about_tab.update_finished.connect(self._on_manual_update_finished)
         return about_tab
@@ -5109,7 +5116,10 @@ class MainWindow(QMainWindow):
         self._check_for_update_available()
 
     def _check_for_update_available(self) -> None:
-        """Quietly check whether the configured upstream branch is ahead."""
+        """Quietly check GitHub for a newer version, now and every 10 minutes."""
+        if self._bot_updates is not None:
+            self._bot_updates.start()
+            return
         self._set_update_available(False)
         if self._manual_update_running or self._update_check_process is not None:
             return
@@ -6813,6 +6823,7 @@ def main():
     window._discord_control = _DiscordControl(window._controllers, parent=window)
     window._remote_web = _RemoteWeb(window._discord_control, parent=window)
     window.show()
+    QTimer.singleShot(3000, window._check_for_update_available)  # and every 10 minutes after that
     QTimer.singleShot(5000, lambda: _resume_after_restart(window))  # after "Update & restart"
 
     _apply_dark_title_bar(int(window.winId()), _ACTIVE_THEME != "light")
